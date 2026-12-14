@@ -39,7 +39,7 @@ export const GC_COMMANDS: ForgeCommandRule = {
     valueOptions: ['--method', '-X', '--field', '-f', '--header', '-H', '--input', '--jq', '--output'],
     flagOptions: ['--include', '--paginate', '--slurp'],
   },
-  changeRequestPath: String.raw`\/merge_requests\/\d+`,
+  changeRequestPath: String.raw`\/(?:merge_requests|pull_requests|pulls|pull)\/\d+`,
   urlMembers: ['html_url', 'url', 'web_url'],
   select: command => command.kind === 'api-request' ? selectApiPullRequest(command) : selectPullRequest(command),
 }

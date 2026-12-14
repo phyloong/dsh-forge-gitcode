@@ -63,6 +63,10 @@ test('a snapshot reads the detail, sums the file list, and reads the branch runs
     ['/jobs?', () => ({ out: JSON.stringify(jobs) })],
     ['/pulls/7/files', () => ({ out: JSON.stringify(files) })],
     ['/pulls/7/comments', () => ({ out: '[]' })],
+    ['/pulls/7/issues', () => ({ out: JSON.stringify([
+      { number: '12', title: 'Spec', state: 'open', html_url: 'https://gitcode.com/o/r/issues/12', repository: { full_name: 'o/r' } },
+      { number: '3', title: 'Elsewhere', state: 'open', html_url: 'https://gitcode.com/other/spec/issues/3', repository: { full_name: 'other/spec' } },
+    ]) })],
     ['/pulls/7', () => ({ out: JSON.stringify(detail) })],
   ])
   const provider = new GitCodeProvider(run, ['gitcode.com'], { maxOutputBytes: 1e6, maxReviewThreads: 50, maxCommits: 10, maxConcurrentRequests: 2 })
@@ -75,7 +79,12 @@ test('a snapshot reads the detail, sums the file list, and reads the branch runs
   assert.equal(snapshot.mergeReady, true)
   assert.deepEqual(snapshot.checks.map(c => [c.name, c.state]), [['Lint', 'success'], ['Test', 'failure']])
   assert.equal(snapshot.checksRollup, 'failure')
-  assert.deepEqual(snapshot.closingIssues.map(i => i.number), [12])
+  assert.deepEqual(snapshot.closingIssues.map(i => i.number), [12, 3])
+  // A linked issue keeps the repository it names, which is what joins a cross-repository delivery.
+  assert.deepEqual(
+    snapshot.closingIssues.map(i => `${i.repository.owner}/${i.repository.name}#${i.number}`),
+    ['o/r#12', 'other/spec#3'],
+  )
   // The repository path is inlined unescaped, which is the form the host answers.
   assert.ok(calls.some(args => args[1] === 'repos/o/r/pulls/7/files?per_page=100&page=1'), JSON.stringify(calls.map(c => c[1])))
 })
@@ -84,6 +93,7 @@ test('a mergeable draft is not merge ready', async () => {
   const { run } = fakeRunner([
     ['/pulls/7/files', () => ({ out: '[]' })],
     ['/pulls/7/comments', () => ({ out: '[]' })],
+    ['/pulls/7/issues', () => ({ out: '[]' })],
     ['/pulls/7', () => ({ out: JSON.stringify({ ...detail, draft: true }) })],
     ['/actions/runs?branch=', () => ({ out: JSON.stringify({ workflow_runs: [] }) })],
   ])

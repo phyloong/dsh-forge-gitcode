@@ -57,6 +57,59 @@ hosts only have their URLs served.
 | `maxCommits` | `250` | Most commits a listing returns, the oldest ones |
 | `maxConcurrentRequests` | `4` | Bound for concurrent `gc` processes |
 
+## Delivery families across repositories
+
+A delivery that spans several repositories ships as several pull requests that name the **same issue**. Opening one of
+them should show the others beside it, so `provider.familiesFor(ref, signal)` walks from one pull request to its family:
+
+```ts
+const family = await provider.familiesFor(compilerPr, signal)
+// family.issues    → [gitcode.com/Cangjie/cangjie_compiler#1471]
+// family.siblings  → [Cangjie/cangjie_test#2554]
+```
+
+`src/family.ts` also offers `familiesOf(results)` for grouping snapshots a caller already holds, which costs nothing.
+
+### How the walk works, and why
+
+The walk is two calls per linked issue: the pull request's own links, then the pull requests those issues link.
+
+| Step | Call | Why |
+|---|---|---|
+| 1. The starting pull request's issues | `pulls/{n}/issues` | Authoritative: resolves closing keywords host-side and names each issue's own `repository.full_name` |
+| 2. The pull requests of each issue | `gc issue prs <n> -R <owner>/<repo> --json` | Returns every pull request linked to one issue, across repositories, in one call |
+
+**Measured: ≈1.3 s per direction, symmetric, `truncated: false`.** Step 2 is the host's own link table; the two earlier
+attempts were both wrong and are recorded here so they are not retried:
+
+- **Listing a repository's pull requests and reading each one's issues** took *over three minutes* for two
+  repositories and still missed a sibling past its enumeration bound (200 s, zero siblings, `truncated: true`).
+- **`pulls?search=<number>`** narrows server-side and is fast, but it is a text match, not a link check: searching
+  `1471` in `Cangjie/cangjie_test` also returns `#2772`, whose only relation is `cangjie_runtime#1450`. Every hit would
+  need a confirming read, and the repository set has to be enumerated by owner because no cross-repository pull
+  request search exists.
+
+`gc issue prs` needs no confirmation step: it answers with the issue's linked pull requests as the host records them.
+
+### Where the data comes from
+
+The issue page renders `linked_merge_requests` from GitCode's issue-and-PR service, which is reached through the site's
+`/issuepr/api/v1/...` proxy and is not part of the public `/api/v5` surface that `gc api` exposes; the v5 issue object
+carries no such field, and `issues/{n}/linked_merge_requests`, `/related_merge_requests`, and `/pulls` all answer 404.
+The CLI's `issue prs` command reaches that service, so the provider uses it rather than re-deriving the family by
+search. Its answer matches the issue page exactly: for `Cangjie/cangjie_compiler#1471`, both name
+`Cangjie/cangjie_compiler#2489` and `Cangjie/cangjie_test#2554`.
+
+### Bounds
+
+- **The host's link table is authoritative.** A pull request that merely mentions an issue URL in its body is not a
+  sibling; only a recorded link is. `Cangjie/cangjie_compiler#2412` and `Cangjie/cangjie_runtime#2035` cite issue
+  `1471` in their bodies but link `#1178`, so neither belongs to its family.
+- **An unreadable link list marks the family incomplete.** `truncated` reports that rather than presenting a partial
+  family as complete.
+- **The issue listing is authoritative, not the body.** Reading the body with a regular expression would flatten every
+  issue onto the pull request's own repository and hide the cross-repository case entirely.
+
 ## Understand the implementation
 
 | Source | Responsibility |
@@ -73,9 +126,13 @@ hosts only have their URLs served.
 | `src/viewer.ts` | Per-repository lists of the signed-in user's pull requests |
 | `src/writes.ts` | Comments, reviews, thread writes, merges, state changes |
 | `src/commands.ts` | The `gc` command rule that forge-session binds pull requests by |
+| `src/family.ts` | Grouping of pull requests into cross-repository delivery families by shared issue |
+| `src/siblings.ts` | The walk from one pull request to its family, through the issue link table |
 
 ## Known limitations
 
+- **`familiesFor` costs about a second.** It makes one `gc issue prs` call per linked issue, so a panel should call it
+  when a pull request is opened rather than on every poll.
 - **Viewer lists are per repository.** GitCode has no cross-repository pull request query, and its `reviewer` and
   `assignee` filters answer nothing, so `countForViewer` reports `unsupported` and a list read must name a repository.
 - **No draft review.** `submit-pending`, `discard-pending`, and `add-pending` report `unsupported`; a review is written
@@ -89,4 +146,4 @@ hosts only have their URLs served.
 ## Dev note
 
 `npm test` runs the offline suite. `GC_LIVE=1 npm test` adds the live smoke test, which needs a signed-in `gc` and
-reads `atomgit-cli/cli#660`.
+reads `atomgit-cli/cli#660` and its linked issue.

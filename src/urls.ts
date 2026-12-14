@@ -111,12 +111,13 @@ export function parseRemoteUrl(url: string): GitCodeLocation | undefined {
 
 /**
  * Parse a pull request web URL such as `https://gitcode.com/owner/repo/merge_requests/12`.
- * GitCode also serves `pull_requests` and `pulls` paths for the same change requests, so all three are accepted.
+ * GitCode serves the same change request at several paths — `merge_requests`, `pull_requests`, the plural `pulls`, and
+ * the singular `pull` — so every spelling a reader may paste is accepted.
  * @param url - web URL of a pull request.
  * @returns the location and number, or undefined for other URLs.
  */
 export function parsePullRequestUrl(url: string): (GitCodeLocation & { readonly number: number }) | undefined {
-  const match = /^https?:\/\/([^/]+)\/(.+?)\/(?:merge_requests|pull_requests|pulls)\/(\d+)(?:[/?#].*)?$/i.exec(url.trim())
+  const match = /^https?:\/\/([^/]+)\/(.+?)\/(?:merge_requests|pull_requests|pulls|pull)\/(\d+)(?:[/?#].*)?$/i.exec(url.trim())
   if (match === null) return undefined
   const [, host = '', path = '', digits = ''] = match
   const number = Number(digits)

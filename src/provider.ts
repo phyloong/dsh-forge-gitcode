@@ -8,7 +8,7 @@
 
 import { changeRequestKey } from '@deepseek-ai/dsh-experimental-forge'
 import type {
-  ChangeRequestActivity, ChangeRequestDescription, ChangeRequestKey, ChangeRequestRef,
+  ChangeRequestActivity, ChangeRequestIssue, ChangeRequestDescription, ChangeRequestKey, ChangeRequestRef,
   ChangeRequestSnapshot, ChangeRequestStateChange, ForgeActionFailure, ForgeCommitList, ForgeFailure, ForgeProvider, ForgeReadiness,
   ForgeRepository, ForgeRerunRequest, ForgeReviewData, ForgeReviewerCandidate, ForgeReviewersRequest, ForgeReviewRequest,
   ForgeReviewResult, ForgeReviewWrite, ForgeReviewWriteResult, ForgeViewerCapability, ForgeViewerFilter, ForgeViewerList,
@@ -23,7 +23,9 @@ import { comparePatch, fileTextOf, lineCountsOf, readDiff, readMergeBase, isComm
 import { readDescription } from './description.ts'
 import type { GcRunner } from './gc.ts'
 import { countUnresolved, readReviewThreads } from './review.ts'
-import { pullRequestSchema, snapshotOf } from './status.ts'
+import { findSiblings } from './siblings.ts'
+import type { SiblingResult } from './siblings.ts'
+import { issueOf, linkedIssueSchema, pullRequestSchema, snapshotOf } from './status.ts'
 import { encodedPath, parsePullRequestUrl, parseRemoteUrl, pullRequestPath, repositoryOf, repositoryPath, repositoryPrefix } from './urls.ts'
 import { readViewerList, readViewerName, VIEWER_FILTERS, VIEWER_PAGE } from './viewer.ts'
 import { addComment, changeState, merge, requestReviews, rerunChecks, submitReview, writeReview } from './writes.ts'
@@ -57,7 +59,7 @@ export class GitCodeProvider implements ForgeProvider {
    * @param hosts - host names this provider serves, such as `gitcode.com`.
    * @param limits - read and cache bounds.
    */
-  constructor(gc: GcRunner, hosts: readonly string[], private readonly limits: GitCodeLimits) {
+  constructor(private readonly gc: GcRunner, hosts: readonly string[], private readonly limits: GitCodeLimits) {
     this.hosts = [...new Set(hosts.map(host => host.toLowerCase()))]
     if (this.hosts.length === 0) throw new Error('forge-gitcode: at least one host is required')
     this.served = new Set(this.hosts)
@@ -274,10 +276,11 @@ export class GitCodeProvider implements ForgeProvider {
     const parsed = pullRequestSchema.safeParse(read.body)
     if (!parsed.success) return { code: 'unavailable', message: 'unexpected GitCode response to the pull request read' }
     const detail = parsed.data
-    const [checks, threads, counts] = await Promise.all([
+    const [checks, threads, counts, linked] = await Promise.all([
       readHeadChecks(this.api, ref, detail.head.sha ?? '', detail.head.ref, signal),
       countUnresolved(this.api, ref, signal),
       lineCountsOf(this.api, ref, signal),
+      this.linkedIssues(ref, signal),
     ])
     const verdicts = new Map<string, import('@deepseek-ai/dsh-experimental-forge').ReviewVerdict>()
     const checkList = 'code' in checks ? [] : checks.checks
@@ -286,6 +289,7 @@ export class GitCodeProvider implements ForgeProvider {
       ref,
       detail,
       'code' in counts ? { additions: 0, deletions: 0 } : counts,
+      linked,
       checkList,
       'code' in checks ? true : checks.truncated,
       true,
@@ -293,6 +297,48 @@ export class GitCodeProvider implements ForgeProvider {
       unresolved,
       'code' in threads ? true : threads.truncated,
     )
+  }
+
+  /**
+   * Find the pull requests that belong to the same delivery as `ref`, which are the ones naming an issue it names.
+   *
+   * This is a read on demand, for a panel that opens one pull request and wants its siblings beside it: the walk lists
+   * the owners' repositories and searches them concurrently, which costs seconds rather than the minutes a
+   * pull-request-at-a-time scan costs, and it confirms every candidate by the issues the candidate reports itself.
+   * @param ref - the pull request whose family to find.
+   * @param signal - cancellation of the walk.
+   * @returns the issues it links and its confirmed siblings, or why the walk could not start.
+   */
+  async familiesFor(ref: ChangeRequestRef, signal: AbortSignal): Promise<SiblingResult | ForgeFailure> {
+    const failure = this.hostFailure(ref.repository.host)
+    if (failure !== undefined) return failure
+    return await findSiblings(this.gc, ref, signal, this.linkedIssuesOf.bind(this))
+  }
+
+  /**
+   * Read the issues a pull request is linked to, which GitCode reports on its own endpoint and which name the issue's
+   * own repository even when it lives elsewhere.
+   */
+  private async linkedIssues(ref: ChangeRequestRef, signal: AbortSignal): Promise<readonly ChangeRequestIssue[]> {
+    const read = await this.linkedIssuesOf(ref, signal)
+    return read ?? []
+  }
+
+  /**
+   * Read the issues a pull request is linked to as forge issues, or undefined when the read failed.
+   */
+  private async linkedIssuesOf(ref: ChangeRequestRef, signal: AbortSignal): Promise<readonly ChangeRequestIssue[] | undefined> {
+    const read = await this.api.restAll(`${pullRequestPath(ref)}/issues`, signal)
+    if (!read.ok) return undefined
+    const parsed = z.array(linkedIssueSchema).safeParse(read.body)
+    if (!parsed.success) return undefined
+    const issues: ChangeRequestIssue[] = []
+    for (const entry of parsed.data) {
+      const number = Number(entry.number)
+      if (!Number.isSafeInteger(number) || number <= 0) continue
+      issues.push(issueOf(entry, ref, ref.repository.host))
+    }
+    return issues
   }
 
   /** The login of the signed-in user, read once and kept. */

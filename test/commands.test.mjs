@@ -53,5 +53,5 @@ test('the rule declares the commands it classifies', () => {
   assert.equal(GC_COMMANDS.executable, 'gc')
   assert.deepEqual(GC_COMMANDS.creates, [['pr', 'create']])
   assert.ok(GC_COMMANDS.references.subcommands.some(words => words.join(' ') === 'pr view'))
-  assert.equal(GC_COMMANDS.changeRequestPath, String.raw`\/merge_requests\/\d+`)
+  assert.equal(GC_COMMANDS.changeRequestPath, String.raw`\/(?:merge_requests|pull_requests|pulls|pull)\/\d+`)
 })

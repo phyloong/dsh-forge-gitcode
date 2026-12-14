@@ -8,10 +8,10 @@
 
 import type {
   ChangeRequestCheck, ChangeRequestIssue, ChangeRequestReviewer, ChangeRequestSnapshot, ChangeRequestRef, CheckState, ChecksRollup,
-  ForgeCheckId, Mergeability, MergeMethod, ReviewDecision, ReviewVerdict,
+  ForgeCheckId, ForgeRepository, Mergeability, MergeMethod, ReviewDecision, ReviewVerdict,
 } from '@deepseek-ai/dsh-experimental-forge'
 import { z } from 'zod'
-import { avatarUrlOf, parseIssueUrl } from './urls.ts'
+import { avatarUrlOf, parseIssueUrl, repositoryOf } from './urls.ts'
 
 /** A repository user as GitCode reports it on a pull request. */
 const userSchema = z.object({
@@ -306,34 +306,6 @@ export function reviewersOf(
   return reviewers
 }
 
-/**
- * Read the issues a pull request closes from its description's closing references.
- *
- * GitCode links issues through the body (`Closes #12`, `Refs #12`) and exposes the resolved list on the pull request
- * itself; this reads only the closing keywords, since a plain reference does not close anything.
- * @param pull - parsed pull request.
- * @param ref - the pull request, whose repository the issues live in.
- * @param host - host the issue pages load from.
- * @returns the issues named as closed, in the order the body names them.
- */
-export function closingIssuesOf(
-  pull: z.infer<typeof pullRequestSchema>, ref: ChangeRequestRef, host: string,
-): readonly ChangeRequestIssue[] {
-  const body = pull.body ?? ''
-  const numbers: number[] = []
-  const pattern = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s*(?:[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)?#(\d+)\b/gi
-  for (const match of body.matchAll(pattern)) {
-    const number = Number(match[1])
-    if (Number.isSafeInteger(number) && number > 0 && !numbers.includes(number)) numbers.push(number)
-  }
-  return numbers.map(number => ({
-    repository: ref.repository,
-    number,
-    title: '',
-    state: 'open' as const,
-    url: `https://${host}/${ref.repository.owner}/${ref.repository.name}/issues/${number}`,
-  }))
-}
 
 /**
  * Build the canonical web URL of a pull request from its host and repository.
@@ -372,6 +344,7 @@ export function snapshotOf(
   ref: ChangeRequestRef,
   pull: z.infer<typeof pullRequestSchema>,
   counts: LineCounts,
+  linked: readonly ChangeRequestIssue[],
   checks: readonly ChangeRequestCheck[],
   checksTruncated: boolean,
   canRerun: boolean,
@@ -381,7 +354,7 @@ export function snapshotOf(
 ): ChangeRequestSnapshot {
   const host = ref.repository.host
   const state = stateOf(pull)
-  const closing = closingIssuesOf(pull, ref, host)
+  const closing = linked
   return {
     ref,
     url: pull.html_url,
@@ -499,7 +472,11 @@ export const linkedIssueSchema = z.object({
   number: z.union([z.string(), z.number()]),
   title: z.string().nullish(),
   state: z.string().nullish(),
+  issue_state: z.string().nullish(),
   html_url: z.string().nullish(),
+  url: z.string().nullish(),
+  /** The issue's own repository, which is another repository for a cross-repository delivery. */
+  repository: z.object({ full_name: z.string().nullish() }).nullish(),
 })
 
 /**
@@ -511,13 +488,44 @@ export const linkedIssueSchema = z.object({
  */
 export function issueOf(issue: z.infer<typeof linkedIssueSchema>, ref: ChangeRequestRef, host: string): ChangeRequestIssue {
   const number = Number(issue.number)
+  const url = issue.html_url ?? `https://${host}/${ref.repository.owner}/${ref.repository.name}/issues/${number}`
   return {
-    repository: ref.repository,
+    // The host names the issue's own repository, which is another repository for an issue a cross-repository delivery
+    // links; `repository.full_name` is authoritative, and the page URL is the fallback when it is absent.
+    repository: repositoryOfIssueName(issue.repository?.full_name, host) ?? repositoryOfIssueUrl(url, host) ?? ref.repository,
     number: Number.isSafeInteger(number) && number > 0 ? number : 0,
     title: issue.title ?? '',
-    state: issue.state?.toLowerCase() === 'closed' ? 'closed' : 'open',
-    url: issue.html_url ?? `https://${host}/${ref.repository.owner}/${ref.repository.name}/issues/${number}`,
+    state: (issue.state ?? issue.issue_state ?? '').toLowerCase() === 'closed' ? 'closed' : 'open',
+    url,
   }
+}
+
+/**
+ * Read the repository a linked issue names as `owner/repo`.
+ * @param fullName - repository path the host reported, if any.
+ * @param host - host the provider serves.
+ * @returns the repository, or undefined when the host named none.
+ */
+function repositoryOfIssueName(fullName: string | null | undefined, host: string): ForgeRepository | undefined {
+  if (fullName === null || fullName === undefined) return undefined
+  const parts = fullName.split('/')
+  if (parts.length < 2) return undefined
+  const name = parts[parts.length - 1] as string
+  const owner = parts.slice(0, -1).join('/')
+  return { forge: 'gitcode', host, owner, name }
+}
+
+/**
+ * Read the repository an issue page URL names.
+ * @param url - issue page URL.
+ * @param host - host the provider serves.
+ * @returns the repository, or undefined when the URL is not an issue page on this host.
+ */
+function repositoryOfIssueUrl(url: string, host: string): ForgeRepository | undefined {
+  const parsed = parseIssueUrl(url)
+  if (parsed === undefined) return undefined
+  const named = repositoryOf({ host: parsed.host, owner: parsed.owner, name: parsed.name })
+  return named.host === host ? named : named
 }
 
 /** Re-export of the issue URL parser for callers that only need the reference. */

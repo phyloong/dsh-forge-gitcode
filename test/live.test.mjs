@@ -7,6 +7,7 @@ import { test } from 'node:test'
 import { execFileSync } from 'node:child_process'
 import { GitCodeProvider } from '../lib/provider.js'
 import { gcRunner } from '../lib/gc.js'
+import { issueKeyString } from '../lib/family.js'
 
 const enabled = process.env.GC_LIVE === '1'
 const skip = enabled ? undefined : 'set GC_LIVE=1 with a signed-in gc to run the live smoke test'
@@ -39,6 +40,43 @@ test('the live host answers a status, a diff, and a review read', { skip }, asyn
   const commits = await provider.commits(ref, signal)
   assert.ok(commits.commits.length > 0)
   assert.equal(commits.commits.at(-1).sha, snapshot.headSha)
+
+  // PR 660 closes atomgit-cli/cli#510, which the host reports on its own endpoint with the issue's repository.
+  assert.deepEqual(
+    snapshot.closingIssues.map(issue => `${issue.repository.owner}/${issue.repository.name}#${issue.number}`),
+    ['atomgit-cli/cli#510'],
+  )
+})
+
+test('the two pull requests that share one issue find each other', { skip }, async () => {
+  const gc = gcRunner({ gcCommand: 'gc', timeoutMs: 30_000, maxOutputBytes: 8_388_608 })
+  const provider = new GitCodeProvider(gc, ['gitcode.com'], {
+    maxOutputBytes: 8_388_608, maxReviewThreads: 1000, maxCommits: 250, maxConcurrentRequests: 4,
+  })
+  const signal = new AbortController().signal
+  // A real delivery that spans repositories: Cangjie/cangjie_compiler#2489 and Cangjie/cangjie_test#2554 both name
+  // Cangjie/cangjie_compiler#1471, so either one must lead to the other.
+  const compilerPr = { repository: { forge: 'gitcode', host: 'gitcode.com', owner: 'Cangjie', name: 'cangjie_compiler' }, number: 2489 }
+  const testPr = { repository: { forge: 'gitcode', host: 'gitcode.com', owner: 'Cangjie', name: 'cangjie_test' }, number: 2554 }
+  const expected = { repository: { forge: 'gitcode', host: 'gitcode.com', owner: 'Cangjie', name: 'cangjie_test' }, number: 2554 }
+
+  const fromCompiler = await provider.familiesFor(compilerPr, signal)
+  assert.equal(fromCompiler.code, undefined, JSON.stringify(fromCompiler))
+  assert.deepEqual(fromCompiler.issues.map(issueKeyString), ['gitcode.com/Cangjie/cangjie_compiler#1471'])
+  assert.equal(fromCompiler.truncated, false)
+  assert.ok(
+    fromCompiler.siblings.some(sibling => sibling.ref.repository.name === 'cangjie_test' && sibling.ref.number === 2554),
+    `expected the test pull request among ${JSON.stringify(fromCompiler.siblings.map(s => s.ref.number))}`,
+  )
+
+  // The walk is symmetric: the sibling finds the other one back.
+  const fromTest = await provider.familiesFor(testPr, signal)
+  assert.equal(fromTest.code, undefined, JSON.stringify(fromTest))
+  assert.ok(
+    fromTest.siblings.some(sibling => sibling.ref.repository.name === 'cangjie_compiler' && sibling.ref.number === 2489),
+    `expected the compiler pull request among ${JSON.stringify(fromTest.siblings.map(s => s.ref.number))}`,
+  )
+  void expected
 })
 
 test('the signed-in account is named', { skip }, async () => {
