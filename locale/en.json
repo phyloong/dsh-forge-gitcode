@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "GitCode change requests",
+    "description": "Read and write GitCode pull requests for the forge registry through the AtomGit CLI on the host."
+  }
+}

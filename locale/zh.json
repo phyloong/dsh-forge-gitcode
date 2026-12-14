@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "GitCode 变更请求",
+    "description": "通过宿主上的 AtomGit CLI 为 forge 注册表读写 GitCode 拉取请求。"
+  }
+}
