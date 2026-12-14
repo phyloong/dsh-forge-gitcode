@@ -1,0 +1,24 @@
+README.md
+  h_653477de2081ea 6,33,35-48,51-52,57-59
+cordis.patch.yml
+  h_653477de2081ea 1-8
+icon.svg
+  h_653477de2081ea 1-9
+locale/en.json
+  h_653477de2081ea 4
+locale/zh.json
+  h_653477de2081ea 4
+package.json
+  h_653477de2081ea 2,17-20,23,25-28,66-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a80164f66dd25be41ac66a7f32a54d3f90d7139d",
+  "prompts": {},
+  "humans": {
+    "h_653477de2081ea": {
+      "author": "Phyloong X <phyloong@outlook.com>"
+    }
+  }
+}
