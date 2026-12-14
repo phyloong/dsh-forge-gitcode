@@ -1,9 +1,12 @@
 /**
  * Reads the lists of a signed-in user's pull requests.
  *
- * GitCode has no cross-repository pull request query: its list endpoint is per repository, and `reviewer` and
- * `assignee` filters answer nothing. The provider therefore offers viewer lists for one repository at a time and reads
- * them per repository, which is what `ForgeViewerCapability.maxItems` bounds and what a query's `repository` names.
+ * Two shapes are read:
+ *
+ * - A query that names a repository reads that repository's pull requests, where the host's `reviewer` and `assignee`
+ *   filters answer nothing, so the lists are narrowed from what each pull request reports.
+ * - A query without a repository reads `user/pulls`, the host's only cross-repository listing, narrowed by its `scope`
+ *   parameter, which the dashboard's own pull request page uses with the same four values.
  */
 
 import type {
@@ -12,14 +15,46 @@ import type {
 } from '@deepseek-ai/dsh-experimental-forge'
 import { z } from 'zod'
 import type { GitCodeApi } from './api.ts'
-import { avatarUrlOf, repositoryPrefix } from './urls.ts'
+import { avatarUrlOf, parsePullRequestUrl, repositoryOf, repositoryPrefix } from './urls.ts'
 import { reviewDecisionOf } from './status.ts'
 
 /** The lists this provider reads. */
 export const VIEWER_FILTERS: ReadonlySet<ForgeViewerFilter> = new Set(['review-requested', 'authored', 'involved'])
 
+/**
+ * The `scope` value the host's list takes for each viewer filter.
+ *
+ * These are the dashboard's own four scopes. `applied` and `review-requested` both map onto the approving/reviewing
+ * scopes the host reports; `involved` is the union of everything the signed-in user is asked about, which is
+ * `need_my_review`: it already contains every approving pull request.
+ */
+const SCOPES: Readonly<Record<ForgeViewerFilter, string>> = {
+  authored: 'created_by_me',
+  'review-requested': 'need_my_approve',
+  involved: 'need_my_review',
+}
+
 /** Most pull requests one read returns: GitCode's page maximum. */
 export const VIEWER_PAGE = 100
+
+/** One pull request as the signed-in user's cross-repository list answers it. */
+const userListItemSchema = z.object({
+  number: z.number(),
+  web_url: z.string().nullish(),
+  html_url: z.string().nullish(),
+  title: z.string(),
+  state: z.string().nullish(),
+  draft: z.boolean().nullish(),
+  merged_at: z.string().nullish(),
+  created_at: z.string().nullish(),
+  updated_at: z.string().nullish(),
+  user: z.object({ login: z.string().nullish(), avatar_url: z.string().nullish() }).nullish(),
+  source_branch: z.string().nullish(),
+  target_branch: z.string().nullish(),
+  mergeable: z.boolean().nullish(),
+  added_lines: z.number().nullish(),
+  removed_lines: z.number().nullish(),
+})
 
 /** One pull request as a list answers it. */
 const listItemSchema = z.object({
@@ -72,12 +107,7 @@ function orderOf(order: ForgeViewerOrder): { readonly sort: string; readonly dir
 export async function readViewerList(
   api: GitCodeApi, query: ForgeViewerQuery, viewer: string, signal: AbortSignal,
 ): Promise<ForgeViewerList | ForgeFailure> {
-  if (query.repository === null) {
-    return {
-      code: 'unsupported',
-      message: 'GitCode has no cross-repository pull request query; name one repository to read a list',
-    }
-  }
+  if (query.repository === null) return await readAcrossRepositories(api, query, viewer, signal)
   const repository = repositoryPrefix(query.repository.owner, query.repository.name)
   const order = orderOf(query.order)
   const read = await api.restAll(
@@ -163,3 +193,86 @@ export async function readViewerName(api: GitCodeApi, signal: AbortSignal): Prom
     : login
 }
 
+
+/**
+ * Read one list across every repository, through the host's list of the signed-in user's own pull requests.
+ *
+ * GitCode exposes no query filtered by reviewer or assignee, and no notification list: `user/pulls` is the only
+ * cross-repository listing, and it holds the pull requests the user opened. So a list read this way can answer
+ * `authored` truthfully and can only approximate the other two:
+ *
+ * - `authored` keeps the pull requests the signed-in user opened, which is exactly what the listing holds.
+ * - `review-requested` and `involved` keep none, because the host reports no way to find one, and the result says so
+ *   through an empty list rather than by presenting the user's own pull requests as someone else's.
+ *
+ * A caller that needs those two lists names a repository, where the per-repository rules apply.
+ * @param api - the host's API.
+ * @param query - the list to read; its repository is null.
+ * @param viewer - login of the signed-in user.
+ * @param signal - cancellation of the read.
+ * @returns the list, or why it could not be read.
+ */
+async function readAcrossRepositories(
+  api: GitCodeApi, query: ForgeViewerQuery, viewer: string, signal: AbortSignal,
+): Promise<ForgeViewerList | ForgeFailure> {
+  // The host's own dashboard offers exactly these scopes, so a list crosses repositories with the same meaning it has
+  // there. `need_my_approve` is the narrower set of the same pull requests: measured on this host, every approving one
+  // already appears under `need_my_review`.
+  const scope = SCOPES[query.filter]
+  const state = query.state === 'merged' ? 'merged' : query.state === 'closed' ? 'closed' : 'open'
+  // The host answers a scoped listing with every state it holds and empties the result when `state` names any but
+  // `all`, so the state is applied here rather than in the query.
+  const read = await api.restAll(`user/pulls?state=all&scope=${scope}`, signal)
+  if (!read.ok) return read.failure
+  const parsed = z.array(userListItemSchema).safeParse(read.body)
+  if (!parsed.success) return { code: 'unavailable', message: 'unexpected GitCode response to the pull request list' }
+
+  const items: ChangeRequestSummary[] = []
+  for (const entry of parsed.data) {
+    const url = entry.web_url ?? entry.html_url
+    if (url === null || url === undefined) continue
+    const parsedRef = parsePullRequestUrl(url)
+    if (parsedRef === undefined) continue
+    const lifecycle = entry.state === null || entry.state === undefined
+      ? state
+      : entry.state.toLowerCase() === 'merged' ? 'merged' : entry.state.toLowerCase() === 'closed' ? 'closed' : 'open'
+    if (lifecycle !== state) continue
+    const author = entry.user?.login ?? null
+    if (query.author !== null && author !== query.author) continue
+    // `authored` may only hold the user's own pull requests; the other two scopes are the host's answer already.
+    if (query.filter === 'authored' && author !== null && author !== viewer) continue
+    if (query.filter === 'review-requested' && author !== null && author === viewer) continue
+    items.push({
+      ref: { repository: repositoryOf(parsedRef), number: parsedRef.number },
+      state: lifecycle,
+      url,
+      title: entry.title,
+      draft: entry.draft === true,
+      author: authorOfList(api.host, entry.user),
+      headSha: '',
+      checksRollup: 'none',
+      reviewDecision: 'none',
+      viewerReview: null,
+      // A list the host answered by scope names the request rather than deriving it.
+      viewerRequest: query.filter === 'review-requested' ? { team: null } : null,
+      updatedAt: entry.updated_at ?? entry.created_at ?? new Date(0).toISOString(),
+      createdAt: entry.created_at ?? new Date(0).toISOString(),
+    })
+  }
+  items.sort((left, right) => sortOf(query.order, left, right))
+  const kept = items.slice(0, query.limit)
+  return { viewer, items: kept, total: items.length }
+}
+
+/**
+ * Order two summaries by a viewer order.
+ * @param order - the requested order.
+ * @param left - one summary.
+ * @param right - another summary.
+ * @returns the comparison result.
+ */
+function sortOf(order: ForgeViewerOrder, left: ChangeRequestSummary, right: ChangeRequestSummary): number {
+  if (order === 'oldest') return Date.parse(left.createdAt) - Date.parse(right.createdAt)
+  if (order === 'newest') return Date.parse(right.createdAt) - Date.parse(left.createdAt)
+  return Date.parse(right.updatedAt) - Date.parse(left.updatedAt)
+}

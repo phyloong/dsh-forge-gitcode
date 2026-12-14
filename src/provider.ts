@@ -82,11 +82,18 @@ export class GitCodeProvider implements ForgeProvider {
   async countForViewer(host: string, signal: AbortSignal): Promise<ReadonlyMap<ForgeViewerFilter, number> | ForgeFailure> {
     const failure = this.hostFailure(host)
     if (failure !== undefined) return failure
-    // A count covers every repository the user can read, which GitCode has no query for.
-    return {
-      code: 'unsupported',
-      message: 'GitCode has no cross-repository pull request count; name one repository to read a list',
+    const viewer = await this.viewerOf(signal)
+    if (typeof viewer !== 'string') return viewer
+    // Each list is the host's own scope across repositories, so every one counts what it names.
+    const counts = new Map<ForgeViewerFilter, number>()
+    for (const filter of ['authored', 'review-requested', 'involved'] as const) {
+      const list = await readViewerList(this.api, {
+        host, filter, repository: null, limit: VIEWER_PAGE, state: 'open', order: 'updated', author: null,
+      }, viewer, signal)
+      if ('code' in list) return list
+      counts.set(filter, list.total)
     }
+    return counts
   }
 
   async readDescription(ref: ChangeRequestRef, signal: AbortSignal): Promise<ChangeRequestDescription | ForgeFailure> {

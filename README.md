@@ -149,8 +149,15 @@ search. Its answer matches the issue page exactly: for `Cangjie/cangjie_compiler
 
 - **`familiesFor` costs about a second.** It makes one `gc issue prs` call per linked issue, so a panel should call it
   when a pull request is opened rather than on every poll.
-- **Viewer lists are per repository.** GitCode has no cross-repository pull request query, and its `reviewer` and
-  `assignee` filters answer nothing, so `countForViewer` reports `unsupported` and a list read must name a repository.
+- **The three lists use the host's own scopes.** Without a repository, each list reads `user/pulls?scope=`, with the
+  values the dashboard's pull request page uses: `created_by_me` for `authored`, `need_my_approve` for
+  `review-requested`, and `need_my_review` for `involved`. Measured here, `need_my_approve` is a subset of
+  `need_my_review`, so `involved` already contains everything awaiting approval. `assigned_to_me` exists too but no
+  `ForgeViewerFilter` names it.
+- **A scoped listing ignores `state` and empties when given one.** The query always asks `state=all` and applies the
+  requested state here; `user/pulls?state=open&scope=need_my_review` answers nothing while `state=all` answers 15.
+- **An out-of-date thread carries its hunk.** The host keeps no hunk with a comment, so it is cut from the file's text
+  at the commit the comment names; the panel shows that excerpt rather than omitting the card's context.
 - **No draft review.** `submit-pending`, `discard-pending`, and `add-pending` report `unsupported`; a review is written
   as one decision plus its inline comments.
 - **No automatic merge or branch update** through the API, so snapshots carry no `autoMerge` and offer no

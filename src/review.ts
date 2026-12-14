@@ -15,6 +15,7 @@ import type {
 } from '@deepseek-ai/dsh-experimental-forge'
 import { z } from 'zod'
 import type { GitCodeApi } from './api.ts'
+import { fileTextOf } from './diff.ts'
 import { avatarUrlOf, repositoryPrefix } from './urls.ts'
 
 /** Most comments one list read keeps. */
@@ -192,7 +193,9 @@ export async function readReviewThreads(
         startLine: line,
         endLine: line,
       },
-      diffHunk: null,
+      // The hunk the comment was written on, which the card shows when the thread no longer sits on the head; the host
+      // keeps no hunk with the comment, so it is cut from the file's text at the commit the comment names.
+      diffHunk: await hunkAt(api, ref, position, signal),
       resolved: complete.resolved === true || entry.resolved === true,
       viewerCanReply: false,
       viewerCanResolve: false,
@@ -234,6 +237,41 @@ async function readDiffComment(
   }
   return parsed.data
 }
+
+/**
+ * Cut the hunk around a thread's lines from the file's text at the commit the thread names.
+ *
+ * A comment records the lines and the commit but not the surrounding code, so a few lines either side are read from
+ * that commit's file. A read that fails yields no hunk, which the card simply omits.
+ * @param api - the host's API.
+ * @param ref - the pull request.
+ * @param position - the position the comment recorded, or null.
+ * @param signal - cancellation of the read.
+ * @returns the hunk text, or null when the file cannot be read.
+ */
+async function hunkAt(
+  api: GitCodeApi,
+  ref: ChangeRequestRef,
+  position: { readonly new_path?: string | null; readonly old_path?: string | null; readonly new_line?: number | null; readonly old_line?: number | null; readonly head_sha?: string | null } | null | undefined,
+  signal: AbortSignal,
+): Promise<string | null> {
+  const path = position?.new_path ?? position?.old_path
+  const commit = position?.head_sha
+  const line = position?.new_line ?? position?.old_line
+  if (path === null || path === undefined || commit === null || commit === undefined) return null
+  if (line === null || line === undefined || line <= 0) return null
+  const text = await fileTextOf(api, ref, commit, path, signal)
+  if (typeof text !== 'string') return null
+  const lines = text.split('\n')
+  const from = Math.max(1, line - HUNK_CONTEXT)
+  const to = Math.min(lines.length, line + HUNK_CONTEXT)
+  if (to < from) return null
+  const body = lines.slice(from - 1, to).map(entry => (entry.startsWith('+') || entry.startsWith('-') ? entry : ` ${entry}`))
+  return [`@@ -${from},${to - from + 1} +${from},${to - from + 1} @@`, ...body].join('\n')
+}
+
+/** Lines of context a hunk keeps on each side of the commented lines. */
+const HUNK_CONTEXT = 3
 
 /**
  * Count the unresolved diff threads of a pull request, for a status read.
