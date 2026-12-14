@@ -1,0 +1,22 @@
+README.md
+  h_653477de2081ea 152-155
+package.json
+  h_653477de2081ea 51-56,60-62
+src/provider.ts
+  h_653477de2081ea 85-93
+src/viewer.ts
+  h_653477de2081ea 4-10,19,28-46,98,184-258
+test/viewer.test.mjs
+  h_653477de2081ea 1-100
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "aab2c3bf01ddf14530079b11b8b424902ebe3203",
+  "prompts": {},
+  "humans": {
+    "h_653477de2081ea": {
+      "author": "Phyloong X <phyloong@outlook.com>"
+    }
+  }
+}
