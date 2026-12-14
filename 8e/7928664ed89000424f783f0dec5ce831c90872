@@ -1,0 +1,34 @@
+README.md
+  h_653477de2081ea 2,8-10,16,19,21,23-28,37,41-42,44,49,51-53,55-57,59,61-65,67,69,71-79,81,85-89,91-112
+package.json
+  h_653477de2081ea 4-14,18,41-46
+src/api.ts
+  h_653477de2081ea 9,15,165,176
+src/checks.ts
+  h_653477de2081ea 42
+src/diff.ts
+  h_653477de2081ea 62
+src/gc.ts
+  h_653477de2081ea 21
+src/provider.ts
+  h_653477de2081ea 34
+src/review.ts
+  h_653477de2081ea 63
+src/siblings.ts
+  h_653477de2081ea 2-3
+src/status.ts
+  h_653477de2081ea 14,33,214,246,259,280,310,387,444,473,482-485,487,491-498
+src/urls.ts
+  h_653477de2081ea 14,49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8e7928664ed89000424f783f0dec5ce831c90872",
+  "prompts": {},
+  "humans": {
+    "h_653477de2081ea": {
+      "author": "Phyloong X <phyloong@outlook.com>"
+    }
+  }
+}
