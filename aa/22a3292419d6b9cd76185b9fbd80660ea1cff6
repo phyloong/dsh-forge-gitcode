@@ -1,0 +1,64 @@
+.gitignore
+  h_653477de2081ea 1-3
+README.md
+  h_653477de2081ea 1-92
+locale/en.json
+  h_653477de2081ea 1-6
+locale/zh.json
+  h_653477de2081ea 1-6
+package.json
+  h_653477de2081ea 1-65
+src/activity.ts
+  h_653477de2081ea 1-127
+src/api.ts
+  h_653477de2081ea 1-197
+src/checks.ts
+  h_653477de2081ea 1-88
+src/commands.ts
+  h_653477de2081ea 1-103
+src/commits.ts
+  h_653477de2081ea 1-72
+src/description.ts
+  h_653477de2081ea 1-56
+src/diff.ts
+  h_653477de2081ea 1-239
+src/gc.ts
+  h_653477de2081ea 1-97
+src/index.ts
+  h_653477de2081ea 1-78
+src/provider.ts
+  h_653477de2081ea 1-322
+src/review.ts
+  h_653477de2081ea 1-266
+src/status.ts
+  h_653477de2081ea 1-524
+src/urls.ts
+  h_653477de2081ea 1-168
+src/viewer.ts
+  h_653477de2081ea 1-165
+src/writes.ts
+  h_653477de2081ea 1-237
+test/commands.test.mjs
+  h_653477de2081ea 1-57
+test/live.test.mjs
+  h_653477de2081ea 1-47
+test/provider.test.mjs
+  h_653477de2081ea 1-150
+test/unit.test.mjs
+  h_653477de2081ea 1-120
+tsconfig.build.json
+  h_653477de2081ea 1-19
+tsconfig.json
+  h_653477de2081ea 1-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "aa22a3292419d6b9cd76185b9fbd80660ea1cff6",
+  "prompts": {},
+  "humans": {
+    "h_653477de2081ea": {
+      "author": "Phyloong X <phyloong@outlook.com>"
+    }
+  }
+}
