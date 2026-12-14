@@ -3,7 +3,7 @@ description: "Serve the experimental forge registry for GitCode hosts through th
 kind: "package-reference"
 ---
 
-# @deepseek-ai/dsh-forge-gitcode
+# dsh-forge-gitcode
 
 ## Summary
 
@@ -30,16 +30,32 @@ GitCode's REST v5 answers in **GitHub's** shape, not GitLab's. The mapping was w
 | Approvals | Counts in `mergeable_state`; there is no `reviews`/`approvals`/`notes` endpoint |
 | Draft review | None; a comment is published when it is written |
 
-## Use this package
+## Install
 
-Mount the provider after the forge registry:
+This is a DSH bundle: it declares `dsh.bundle.patch`, so installing it inserts one `forge-gitcode` row beside the forge
+registry that the Forge bundle already mounts. Nothing else has to be edited.
+
+```bash
+cd dsh-forge-gitcode
+npm test    # builds lib/ and runs the offline suite; lib/index.js is the bundle entry
+```
+
+Then install the directory as a bundle, either of these two ways:
+
+- In DSH open **Plugins → Add plugin** and choose this directory.
+- Or use the Plugin Manager's `install_bundle` action with the absolute path as `target`.
+
+The row it inserts is:
 
 ```yaml
-- name: '@deepseek-ai/dsh-experimental-forge'
-- name: '@deepseek-ai/dsh-forge-gitcode'
+- id: forge-gitcode
+  name: 'dsh-forge-gitcode'
   config:
     hosts: [gitcode.com]
 ```
+
+The package is `private` and unscoped, so it cannot collide with a published package. After installing, sign in with
+`gc auth login` if you have not, then open a GitCode pull request in the Forge panel.
 
 The provider runs `gc` as a host process. Sign in once with `gc auth login`. `gc api` sends every request to the host
 its own credentials belong to, so a provider instance reads and writes **only the first configured host**; the other

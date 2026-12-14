@@ -1,0 +1,8 @@
+# The GitCode provider for the forge registry. The Forge bundle already inserts the registry and the GitHub and GitLab
+# providers; this row adds GitCode beside them. It is inserted after the registry, which `forge-gitcode` injects.
+- insert:
+    - id: forge-gitcode
+      name: 'dsh-forge-gitcode'
+      config:
+        hosts:
+          - gitcode.com

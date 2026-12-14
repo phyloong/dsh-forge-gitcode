@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "GitCode change requests",
-    "description": "Read and write GitCode pull requests for the forge registry through the AtomGit CLI on the host."
+    "description": "Read GitCode pull requests beside your conversation through the AtomGit CLI (gc) signed in on the host: follow checks from Actions, review threads, approvals, and merge rules, inspect diffs and commits, and find the other pull requests a delivery spans. Requires the gc CLI installed and signed in on the host."
   }
 }

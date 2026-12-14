@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "GitCode 变更请求",
-    "description": "通过宿主上的 AtomGit CLI 为 forge 注册表读写 GitCode 拉取请求。"
+    "description": "通过宿主上已登录的 AtomGit CLI（gc）在对话旁读取 GitCode 拉取请求：跟踪 Actions 检查、评审线程、审批与合并规则，查看 diff 与提交，并找出同一次交付横跨的其他拉取请求。需要宿主已安装并登录 gc CLI。"
   }
 }
