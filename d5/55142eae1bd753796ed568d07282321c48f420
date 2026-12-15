@@ -1,0 +1,20 @@
+AGENTS.md
+  s_82f38190f1eafb::t_d42c7b45fd626e 1-27,32-86
+  s_82f38190f1eafb::t_f7e53dca44cb09 28-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d555142eae1bd753796ed568d07282321c48f420",
+  "prompts": {},
+  "sessions": {
+    "s_82f38190f1eafb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dcb82438-dcfe-4afa-97c1-494f5b3db770",
+        "model": "DeepSeek-V4.1-Flash-1017"
+      },
+      "human_author": "Phyloong X <phyloong@outlook.com>"
+    }
+  }
+}
