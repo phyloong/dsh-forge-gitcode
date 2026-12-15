@@ -1,0 +1,16 @@
+LICENSE
+  h_653477de2081ea 1-21
+package.json
+  h_653477de2081ea 6-9,47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d142000284e4db1e452414bbb3c9687f89a0793d",
+  "prompts": {},
+  "humans": {
+    "h_653477de2081ea": {
+      "author": "Phyloong X <phyloong@outlook.com>"
+    }
+  }
+}
