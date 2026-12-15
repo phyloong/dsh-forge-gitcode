@@ -2,7 +2,7 @@
 # providers; this row adds GitCode beside them. It is inserted after the registry, which `forge-gitcode` injects.
 - insert:
     - id: forge-gitcode
-      name: 'dsh-forge-gitcode'
+      name: '@phyloong-ai/dsh-forge-gitcode'
       config:
         hosts:
           - gitcode.com

@@ -39,7 +39,7 @@ const jobsEnvelope = z.object({
 })
 
 /** Checks read for one head commit. */
-export interface HeadChecks {
+interface HeadChecks {
   readonly checks: readonly ChangeRequestCheck[]
   readonly truncated: boolean
 }

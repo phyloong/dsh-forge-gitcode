@@ -59,7 +59,7 @@ const comparedFileSchema = z.object({
 })
 
 /** A comparison of two commits. */
-export const compareSchema = z.object({
+const compareSchema = z.object({
   merge_base_commit: z.object({ sha: z.string() }).nullish(),
   files: z.array(comparedFileSchema),
   truncated: z.boolean().nullish(),

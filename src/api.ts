@@ -6,13 +6,13 @@ import { GcMissingError, GcOutputLimitError, GcTimeoutError, GcUnavailableError 
 import type { GcOutput, GcRunner } from './gc.ts'
 
 /** A parsed JSON answer, or why GitCode did not give one. */
-export type ApiResult = { readonly ok: true; readonly body: unknown } | { readonly ok: false; readonly failure: ForgeFailure }
+type ApiResult = { readonly ok: true; readonly body: unknown } | { readonly ok: false; readonly failure: ForgeFailure }
 
 /**
  * The answer to a write: its parsed body once GitCode accepted it, else the HTTP status GitCode answered with, if
  * any, the body it answered with, and the failure.
  */
-export type WriteResult =
+type WriteResult =
   | { readonly ok: true; readonly body: unknown }
   | { readonly ok: false; readonly status: number | null; readonly body: unknown; readonly failure: ForgeActionFailure }
 
@@ -162,7 +162,7 @@ function parsed(output: GcOutput): ApiResult {
  * @param output - the failed run.
  * @returns the failure.
  */
-export function failureOf(output: GcOutput): ForgeFailure {
+function failureOf(output: GcOutput): ForgeFailure {
   const message = lastLine(output.stderr) ?? lastLine(output.stdout) ?? `gc exited with status ${output.exitCode}`
   const status = statusOf(output.stderr)
   if (status === 404) return { code: 'not-found', message }
@@ -173,7 +173,7 @@ export function failureOf(output: GcOutput): ForgeFailure {
 }
 
 /** The HTTP status a failed run reports, or null when it reports none. */
-export function statusOf(stderr: string): number | null {
+function statusOf(stderr: string): number | null {
   const match = HTTP_STATUS.exec(stderr)
   const digits = match?.[1] ?? match?.[2]
   return digits === undefined ? null : Number(digits)

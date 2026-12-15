@@ -11,7 +11,7 @@ import type { ChangeRequestRef, ForgeRepository } from '@deepseek-ai/dsh-experim
 const SEGMENT = /^[A-Za-z0-9_.-]+$/
 
 /** Host, owner, and repository addressed by a URL. */
-export interface GitCodeLocation {
+interface GitCodeLocation {
   /** Lowercase host name. */
   readonly host: string
   /** Owner or group path, with nested groups joined by `/`. */
@@ -46,7 +46,7 @@ export function location(host: string, parts: readonly string[]): GitCodeLocatio
  * @returns the repository's full path, `owner/repo`.
  * @throws when a path segment is not permitted or the number is not a positive integer.
  */
-export function checkedRepository(ref: ChangeRequestRef): string {
+function checkedRepository(ref: ChangeRequestRef): string {
   const { owner, name } = ref.repository
   if (!owner.split('/').every(isSegment) || !isSegment(name)) {
     throw new Error(`forge-gitcode: invalid repository ${JSON.stringify(`${owner}/${name}`)}`)

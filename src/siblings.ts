@@ -1,19 +1,6 @@
 /**
- * Finds the pull requests that belong to the same delivery as one pull request.
- *
- * A delivery that spans repositories ships as several pull requests naming the same issue, so the walk is: read the
- * pull request's linked issues, then ask, per issue, which pull requests name it.
- *
- * GitCode answers that second question through the AtomGit CLI's `issue prs`, which returns every pull request linked
- * to one issue — across repositories, in one call, in well under a second. The public v5 REST API exposes no such
- * route, and the alternatives were measured and rejected:
- *
- * - Listing a repository's pull requests and reading each one's issues took over three minutes for two repositories
- *   and still missed a sibling past its enumeration bound.
- * - `pulls?search=<number>` narrows server-side but is a text match, not a link check: searching `1471` also returns a
- *   pull request whose only relation is `#1450`, so every hit would need a confirming read.
- *
- * Reading the CLI's answer keeps the walk to one call per issue.
+ * Finds the pull requests that belong to the same delivery as one pull request: a delivery spanning repositories
+ * ships as several pull requests naming the same issue.
  */
 
 import type { ChangeRequestIssue, ChangeRequestRef, ForgeFailure, ForgeRepository } from '@deepseek-ai/dsh-experimental-forge'
@@ -56,7 +43,6 @@ const linkedPullSchema = z.object({
 /**
  * Find the pull requests that share an issue with `ref`.
  * @param gc - runner that executes `gc` on the host.
- * @param readIssues - reads the issues one pull request links, which the provider supplies.
  * @param ref - the pull request whose family to find.
  * @param signal - cancellation of the walk.
  * @returns the issues and the siblings, or why the walk could not start.

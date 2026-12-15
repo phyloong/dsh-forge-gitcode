@@ -51,6 +51,3 @@ export function colorOf(color: string | null | undefined): string | null {
   const digits = color.replace(/^#/, '')
   return /^[0-9a-fA-F]{6}$/.test(digits) ? digits.toLowerCase() : null
 }
-
-/** The label list schema, exported for the status read that counts labels. */
-export const labelListSchema = z.array(z.object({ name: z.string(), color: z.string().nullish() }))

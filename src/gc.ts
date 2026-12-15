@@ -18,7 +18,7 @@ export interface GcOutput {
 export type GcRunner = (args: readonly string[], signal: AbortSignal, input?: string) => Promise<GcOutput>
 
 /** Resolved executable and limits for `gc`. */
-export interface GcConfig {
+interface GcConfig {
   /** Executable name or absolute host path. */
   readonly gcCommand: string
   /** Deadline in milliseconds for one invocation. */

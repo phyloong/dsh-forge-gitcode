@@ -11,7 +11,7 @@ import type {
   ForgeCheckId, ForgeRepository, Mergeability, MergeMethod, ReviewDecision, ReviewVerdict,
 } from '@deepseek-ai/dsh-experimental-forge'
 import { z } from 'zod'
-import { avatarUrlOf, parseIssueUrl, repositoryOf } from './urls.ts'
+import { avatarUrlOf, location, parseIssueUrl, repositoryOf } from './urls.ts'
 
 /** A repository user as GitCode reports it on a pull request. */
 const userSchema = z.object({
@@ -30,7 +30,7 @@ const sideSchema = z.object({
 })
 
 /** One merge rule GitCode reports in `mergeable_state`. */
-export const mergeableStateSchema = z.object({
+const mergeableStateSchema = z.object({
   merge_request_id: z.number().nullish(),
   conflict_passed: z.boolean().nullish(),
   ci_state_passed: z.boolean().nullish(),
@@ -93,10 +93,6 @@ export const pullRequestSchema = z.object({
   requested_reviewers: z.array(userSchema).nullish(),
 })
 
-/** One pull request as a list answers it, which omits the merge rules. */
-export const pullRequestListItemSchema = pullRequestSchema.partial({
-  mergeable_state: true, additions: true, deletions: true, changed_files: true,
-}).extend({ number: z.number(), state: z.string(), title: z.string(), html_url: z.string() })
 
 /** One job of an Actions pipeline run. */
 export const jobSchema = z.object({
@@ -215,7 +211,7 @@ const MERGE_METHODS: readonly MergeMethod[] = ['merge', 'squash', 'rebase']
  * @param pull - parsed pull request.
  * @returns the accepted methods; a repository that disables squashing omits `squash`.
  */
-export function mergeMethodsOf(pull: z.infer<typeof pullRequestSchema>): readonly MergeMethod[] {
+function mergeMethodsOf(pull: z.infer<typeof pullRequestSchema>): readonly MergeMethod[] {
   return pull.mergeable_state?.merge_request_switch?.disable_squash_merge === true
     ? MERGE_METHODS.filter(method => method !== 'squash')
     : MERGE_METHODS
@@ -247,7 +243,7 @@ export function reviewDecisionOf(
 /**
  * The facts an aggregate review decision needs, which a full pull request and a list item both carry.
  */
-export interface ApprovalFacts {
+interface ApprovalFacts {
   readonly mergeable_state?: {
     readonly approval_approvers_result?: number | null
     readonly merge_request_switch?: { readonly approval_required_reviewers_count?: number | null } | null
@@ -260,7 +256,7 @@ export interface ApprovalFacts {
  * @param state - the pull request's lifecycle state.
  * @returns whether it is open, not a draft, and every blocking merge rule passed.
  */
-export function mergeReadyOf(pull: z.infer<typeof pullRequestSchema>, state: ReturnType<typeof stateOf>): boolean {
+function mergeReadyOf(pull: z.infer<typeof pullRequestSchema>, state: ReturnType<typeof stateOf>): boolean {
   if (state !== 'open' || pull.draft === true) return false
   const rules = pull.mergeable_state
   if (rules === null || rules === undefined) return false
@@ -281,7 +277,7 @@ export function mergeReadyOf(pull: z.infer<typeof pullRequestSchema>, state: Ret
  * @param verdicts - verdicts of the reviewers that recorded one, by login.
  * @returns the reviewers, the author excluded.
  */
-export function reviewersOf(
+function reviewersOf(
   pull: z.infer<typeof pullRequestSchema>, host: string, verdicts: ReadonlyMap<string, ReviewVerdict>,
 ): readonly ChangeRequestReviewer[] {
   const author = pull.user?.login ?? null
@@ -307,20 +303,11 @@ export function reviewersOf(
 }
 
 
-/**
- * Build the canonical web URL of a pull request from its host and repository.
- * @param ref - the pull request.
- * @returns the URL GitCode serves the pull request at.
- */
-export function webUrlOf(ref: ChangeRequestRef): string {
-  const { host, owner, name } = ref.repository
-  return `https://${host}/${owner}/${name}/merge_requests/${ref.number}`
-}
 
 /**
  * Changed line counts of a pull request, which its detail does not carry.
  */
-export interface LineCounts {
+interface LineCounts {
   /** Lines the pull request adds. */
   readonly additions: number
   /** Lines it deletes. */
@@ -397,7 +384,7 @@ export function snapshotOf(
  * @param state - its lifecycle state.
  * @returns the available changes; a merged pull request has none.
  */
-export function stateChangesOf(
+function stateChangesOf(
   pull: z.infer<typeof pullRequestSchema>, state: ReturnType<typeof stateOf>,
 ): readonly ('ready' | 'draft' | 'close' | 'reopen')[] {
   if (state === 'merged') return []
@@ -408,15 +395,6 @@ export function stateChangesOf(
   return [...changes, 'close']
 }
 
-/** A pull request run, reduced to the facts a check reports. */
-export interface HeadRun {
-  readonly runId: string
-  readonly workflow: string | null
-  readonly state: CheckState
-  readonly url: string | null
-  readonly startedAt: string | null
-  readonly completedAt: string | null
-}
 
 /**
  * Read the check for one whole Actions run, which reruns as a unit.
@@ -463,7 +441,7 @@ export function checkOfJob(run: z.infer<typeof runSchema>, job: z.infer<typeof j
  * @param value - epoch milliseconds, or null.
  * @returns the ISO 8601 time, or null.
  */
-export function epochIso(value: number | null | undefined): string | null {
+function epochIso(value: number | null | undefined): string | null {
   return value === null || value === undefined || value <= 0 ? null : new Date(value).toISOString()
 }
 
@@ -492,7 +470,7 @@ export function issueOf(issue: z.infer<typeof linkedIssueSchema>, ref: ChangeReq
   return {
     // The host names the issue's own repository, which is another repository for an issue a cross-repository delivery
     // links; `repository.full_name` is authoritative, and the page URL is the fallback when it is absent.
-    repository: repositoryOfIssueName(issue.repository?.full_name, host) ?? repositoryOfIssueUrl(url, host) ?? ref.repository,
+    repository: issueRepositoryOf(issue.repository?.full_name, url, host) ?? ref.repository,
     number: Number.isSafeInteger(number) && number > 0 ? number : 0,
     title: issue.title ?? '',
     state: (issue.state ?? issue.issue_state ?? '').toLowerCase() === 'closed' ? 'closed' : 'open',
@@ -501,32 +479,23 @@ export function issueOf(issue: z.infer<typeof linkedIssueSchema>, ref: ChangeReq
 }
 
 /**
- * Read the repository a linked issue names as `owner/repo`.
+ * Read the repository a linked issue names.
+ *
+ * The host reports the issue's own repository as `owner/repo` on the linked issue, which is another repository for an
+ * issue a cross-repository delivery links; the issue page URL is the fallback when that field is absent.
  * @param fullName - repository path the host reported, if any.
+ * @param url - issue page URL the host reported, if any.
  * @param host - host the provider serves.
  * @returns the repository, or undefined when the host named none.
  */
-function repositoryOfIssueName(fullName: string | null | undefined, host: string): ForgeRepository | undefined {
-  if (fullName === null || fullName === undefined) return undefined
-  const parts = fullName.split('/')
-  if (parts.length < 2) return undefined
-  const name = parts[parts.length - 1] as string
-  const owner = parts.slice(0, -1).join('/')
-  return { forge: 'gitcode', host, owner, name }
+function issueRepositoryOf(fullName: string | null | undefined, url: string, host: string): ForgeRepository | undefined {
+  if (fullName !== null && fullName !== undefined) {
+    const parsed = location(host, fullName.split('/'))
+    if (parsed !== undefined) return repositoryOf(parsed)
+  }
+  const page = parseIssueUrl(url)
+  if (page === undefined) return undefined
+  return repositoryOf({ host, owner: page.owner, name: page.name })
 }
 
-/**
- * Read the repository an issue page URL names.
- * @param url - issue page URL.
- * @param host - host the provider serves.
- * @returns the repository, or undefined when the URL is not an issue page on this host.
- */
-function repositoryOfIssueUrl(url: string, host: string): ForgeRepository | undefined {
-  const parsed = parseIssueUrl(url)
-  if (parsed === undefined) return undefined
-  const named = repositoryOf({ host: parsed.host, owner: parsed.owner, name: parsed.name })
-  return named.host === host ? named : named
-}
-
-/** Re-export of the issue URL parser for callers that only need the reference. */
 export { parseIssueUrl }

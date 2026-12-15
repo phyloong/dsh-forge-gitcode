@@ -60,7 +60,7 @@ export const commentSchema = z.object({
 /**
  * A diff comment read on its own, which alone carries the file path, the old side, and whether it is outdated.
  */
-export const diffCommentSchema = z.object({
+const diffCommentSchema = z.object({
   id: z.number(),
   discussion_id: z.string().nullish(),
   body: z.string(),

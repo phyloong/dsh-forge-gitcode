@@ -1,18 +1,35 @@
 {
-  "name": "dsh-forge-gitcode",
-  "description": "GitCode provider for the experimental forge registry, read and written through the AtomGit CLI on the host",
+  "name": "@phyloong-ai/dsh-forge-gitcode",
   "version": "0.1.0",
-  "publishConfig": {
-    "access": "public"
+  "description": "GitCode pull requests for the DSH forge registry, through the AtomGit CLI on the host",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/phyloong/dsh-forge-gitcode.git"
   },
+  "keywords": [
+    "dsh-plugin",
+    "dsh-bundle",
+    "gitcode",
+    "atomgit",
+    "pull-requests",
+    "code-review",
+    "forge"
+  ],
   "type": "module",
   "main": "lib/index.js",
-  "types": "lib/types/index.d.ts",
+  "types": "lib/index.d.ts",
+  "icon": "./icon.svg",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  },
   "exports": {
     ".": {
-      "types": "./lib/types/index.d.ts",
+      "types": "./lib/index.d.ts",
       "default": "./lib/index.js"
     },
+    "./lib/*": "./lib/*",
     "./src/*": "./src/*",
     "./package.json": "./package.json",
     "./cordis.patch.yml": "./cordis.patch.yml",
@@ -27,9 +44,22 @@
     "src",
     "README.md"
   ],
-  "license": "MIT",
-  "engines": {
-    "dsh": ">=0.3.0-rc.1 <0.4.0-0"
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "npm run build",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test \"test/*.test.mjs\"",
+    "test:live": "npm run build && GC_LIVE=1 node --test \"test/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "~4.2.0",
+    "@deepseek-ai/cordis-plugin-loader": "~1.2.0",
+    "@deepseek-ai/dsh-experimental-forge": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-experimental-forge-session": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-settings": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-subprocess": "0.3.0-rc.2",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
   },
   "dependencies": {
     "@deepseek-ai/dsh-timeout": "0.3.0-rc.1",
@@ -41,11 +71,11 @@
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.2.0",
-    "@deepseek-ai/dsh-experimental-forge": "0.3.0-rc.1",
-    "@deepseek-ai/dsh-experimental-forge-session": "0.3.0-rc.1",
-    "@deepseek-ai/dsh-subprocess": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-experimental-forge": ">=0.3.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-experimental-forge-session": ">=0.3.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-subprocess": ">=0.3.0-rc.1 <0.4.0-0",
     "@deepseek-ai/cordis-plugin-loader": "~1.2.0",
-    "@deepseek-ai/dsh-settings": "0.3.0-rc.1"
+    "@deepseek-ai/dsh-settings": ">=0.3.0-rc.1 <0.4.0-0"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/cordis": {
@@ -67,14 +97,6 @@
       "optional": true
     }
   },
-  "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test \"test/*.test.mjs\"",
-    "test:live": "npm run build && GC_LIVE=1 node --test \"test/*.test.mjs\""
-  },
-  "private": true,
-  "icon": "./icon.svg",
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"

@@ -31,7 +31,7 @@ import { readViewerList, readViewerName, VIEWER_FILTERS, VIEWER_PAGE } from './v
 import { addComment, changeState, merge, requestReviews, rerunChecks, submitReview, writeReview } from './writes.ts'
 
 /** Bounds of one provider's reads and caches. */
-export interface GitCodeLimits {
+interface GitCodeLimits {
   /** Maximum combined JSON bytes one review read keeps. */
   readonly maxOutputBytes: number
   /** Most review threads one review read returns. */
@@ -163,7 +163,13 @@ export class GitCodeProvider implements ForgeProvider {
     const read = await this.api.rest('user', signal)
     if (read.ok) return { state: 'ready', message: null, signIn: null }
     if (read.failure.code === 'unauthenticated') {
-      return { state: 'unauthenticated', message: read.failure.message, signIn: { command: 'gc auth login' } }
+      // `gc auth login --hostname` signs in one host without touching the others, so the command names the host the
+      // panel is reporting on rather than whichever host the CLI would otherwise pick.
+      return {
+        state: 'unauthenticated',
+        message: read.failure.message,
+        signIn: { command: `gc auth login --hostname ${this.api.host}` },
+      }
     }
     if (read.failure.code === 'tool-missing') return { state: 'tool-missing', message: read.failure.message, signIn: null }
     return { state: 'unavailable', message: read.failure.message, signIn: null }
@@ -372,4 +378,3 @@ export class GitCodeProvider implements ForgeProvider {
     }
   }
 }
-

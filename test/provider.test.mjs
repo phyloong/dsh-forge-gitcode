@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { GitCodeProvider } from '../lib/provider.js'
 import { GitCodeApi } from '../lib/api.js'
 import { readHeadChecks } from '../lib/checks.js'
+import { GcMissingError } from '../lib/gc.js'
 
 /** A runner that answers from a table of endpoint fragments, and records every argv it was given. */
 function fakeRunner(table) {
@@ -134,7 +135,20 @@ test('an unauthenticated run reports a sign-in command', async () => {
   const provider = new GitCodeProvider(run, ['gitcode.com'], { maxOutputBytes: 1e6, maxReviewThreads: 50, maxCommits: 10, maxConcurrentRequests: 2 })
   const readiness = await provider.readiness('gitcode.com', new AbortController().signal)
   assert.equal(readiness.state, 'unauthenticated')
-  assert.deepEqual(readiness.signIn, { command: 'gc auth login' })
+  // The command names the host the panel reports on: `gc auth login` without `--hostname` signs in whichever host the
+  // CLI picks, which need not be this one.
+  assert.deepEqual(readiness.signIn, { command: 'gc auth login --hostname gitcode.com' })
+})
+
+test('a missing gc reports tool-missing, which is the whole dependency', async () => {
+  // The provider owns no networking: every read and write is a `gc` process, so an absent CLI is not a degraded
+  // provider but no provider, and readiness has to say so rather than report an empty pull request list.
+  const run = async () => { throw new GcMissingError('gc was not found: gc') }
+  const provider = new GitCodeProvider(run, ['gitcode.com'], { maxOutputBytes: 1e6, maxReviewThreads: 50, maxCommits: 10, maxConcurrentRequests: 2 })
+  const readiness = await provider.readiness('gitcode.com', new AbortController().signal)
+  assert.equal(readiness.state, 'tool-missing')
+  assert.match(readiness.message, /gc was not found/)
+  assert.equal(readiness.signIn, null)
 })
 
 test('a run table answers every page until a short one', async () => {
