@@ -1,0 +1,22 @@
+README.md
+  h_653477de2081ea 14-15,17-19,22,25-26,29-35,76,78,80-83,86-93
+src/commands.ts
+  h_653477de2081ea 11-18,21-28,32-34,39-41,43-49,51-60,63-65,70-71,91-107,133-136,142
+src/provider.ts
+  h_653477de2081ea 166-172
+test/commands.test.mjs
+  h_653477de2081ea 7-9,17,28-42,52,63-73,80-207
+test/provider.test.mjs
+  h_653477de2081ea 6,138-151
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "692e1ba40c60b864fd5641a5360b8ef24e2c7e84",
+  "prompts": {},
+  "humans": {
+    "h_653477de2081ea": {
+      "author": "Phyloong X <phyloong@outlook.com>"
+    }
+  }
+}
