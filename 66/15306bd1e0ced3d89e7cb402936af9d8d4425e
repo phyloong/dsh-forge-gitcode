@@ -1,0 +1,20 @@
+icon.svg
+  s_82f38190f1eafb::t_7f702ab75335d7 3,5-10
+  s_82f38190f1eafb::t_f9fd811011329b 4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6615306bd1e0ced3d89e7cb402936af9d8d4425e",
+  "prompts": {},
+  "sessions": {
+    "s_82f38190f1eafb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dcb82438-dcfe-4afa-97c1-494f5b3db770",
+        "model": "DeepSeek-V4.1-Flash-1017"
+      },
+      "human_author": "Phyloong X <phyloong@outlook.com>"
+    }
+  }
+}
